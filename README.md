@@ -421,3 +421,16 @@ Commercial modules and enterprise support available separately.
 ---
 
 *The framework that reveals what you already know.*
+
+
+## External architecture research — consolidated references (2026-11-28)
+
+**Planning only — existing prerequisite remains binding: no implementation beyond authorized scaffolding until KILN and WHAXON are shipped and the required gates pass. Priority indicates future research order, not permission to start implementation.**
+
+- [ ] **P0 / URGENT — https://github.com/deadinternetstudios/100x-engineer-skill:** Cross-cutting M1–M9: strengthen existing three gates using executable invariants, mutation tests, independent review, authenticated source-bound evidence, stale-result invalidation, non-bypassable CI and machine-readable readiness. In M1 formally test IPP narrowing, revocation and consent; negative tests must prove unauthorized actions fail closed.
+- [ ] **P1 — https://github.com/vxcontrol/pentagi:** M1/M6/M7: evaluate general-purpose supervision, task state, isolation, privacy-aware tracing and delegation accountability underneath IPP; never expand authority, never import autonomous offensive execution, and benchmark lightweight local alternatives.
+- [ ] **P1 — https://github.com/google/skills:** M1/M8: evaluate Agent Skills as a separate procedural knowledge format alongside ACP module integration and MCP tool exposure; registry, progressive loading, version pinning and permission manifests. Skill activation never grants authority; scripts must pass IPP enforcement.
+- [ ] **P1 — https://github.com/firecrawl/firecrawl:** M1/M6: evaluate local web and document acquisition alongside Agent-Reach and existing ingestion candidates. Preserve provenance, source snapshots, hashes, access and retention rules; compare native alternatives before adoption.
+- [ ] **P1 — https://github.com/mksglu/context-mode:** M1/M6: evaluate local searchable tool/document artifacts, bounded context assembly and session recovery with provenance and user-controlled retention. Benchmark completeness, retrieval recall, prompt cost, memory and latency.
+
+All items are research/evaluation targets, not implemented capabilities. Audit current upstream source, licenses and dependencies before adoption; record exact revisions, independently reproduce any claimed benchmarks, compare simpler permissively licensed alternatives, and record explicit adoption/rejection decisions. Google Skills is not a permission system; Firecrawl licensing (including AGPL and component-specific terms) and Context Mode licensing (including Elastic 2.0 restrictions) require review before copying or distribution. Treat external content and skill scripts as untrusted; enforce explicit permissions, isolated execution, privacy and consent, URL validation/SSRF protections where applicable, and source-linked verification. Prefer local-first minimal native components, no mandatory external APIs or unnecessary services. Preserve all existing acceptance criteria and scope. Apply 100x Engineer evidence discipline, including failure and stale-evidence tests, to each adopted component.
