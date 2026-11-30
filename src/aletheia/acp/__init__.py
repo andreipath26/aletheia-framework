@@ -8,6 +8,12 @@ from aletheia.acp.protocol import (
     ACPResponse,
     ToolDefinition,
 )
+from aletheia.acp.whaxon import (
+    WhaxonACPAdapter,
+    WhaxonMCPServer,
+    WhaxonScopeViolationError,
+    WhaxonSession,
+)
 
 __all__ = [
     "ACPError",
@@ -17,4 +23,8 @@ __all__ = [
     "ACP_PROTOCOL_VERSION",
     "MockACPModule",
     "ToolDefinition",
+    "WhaxonACPAdapter",
+    "WhaxonMCPServer",
+    "WhaxonScopeViolationError",
+    "WhaxonSession",
 ]

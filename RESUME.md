@@ -3,10 +3,10 @@
 **Read this first. It takes under five minutes.**
 
 **Status:** Alpha
-**Stage:** Milestone 2 (Runtime & Provider Flexibility) complete.
+**Stage:** Milestone 3 (Domain Expert Integration) complete.
 **Last commit:** (in progress)
-**Current phase:** Milestone 3 — Domain Expert Integration
-**Next unit of work:** WHAXON MCP server / ACP adapter integration, scope enforcement, live expert testing
+**Current phase:** Milestone 4 — Provider Routing & Release
+**Next unit of work:** Sensitivity classification (S1/S2/S3), multi-user RBAC, Trust Center, and public release preparation
 
 ---
 
