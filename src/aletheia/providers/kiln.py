@@ -10,7 +10,7 @@ import json
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Iterator
+from typing import Any
 
 from aletheia.providers.base import BaseProvider, CompletionMessage, CompletionResponse
 
@@ -29,7 +29,12 @@ class KILNClient(BaseProvider):
         max_retries: int = 3,
         backoff_factor: float = 0.5,
     ) -> None:
-        super().__init__(provider_id="kiln", base_url=base_url)
+        super().__init__(
+            provider_id="kiln",
+            base_url=base_url,
+            is_local=True,
+            supported_models=["kiln-local-default", "kiln-7b", "kiln-14b"],
+        )
         self.timeout = timeout
         self.max_retries = max_retries
         self.backoff_factor = backoff_factor
@@ -93,6 +98,8 @@ class KILNClient(BaseProvider):
         return CompletionResponse(
             model=resp_data.get("model", model),
             content=content,
+            provider_id="kiln",
+            is_local=True,
             raw_response=resp_data,
             prompt_tokens=resp_data.get("prompt_eval_count"),
             completion_tokens=resp_data.get("eval_count"),

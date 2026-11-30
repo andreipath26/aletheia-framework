@@ -3,10 +3,10 @@
 **Read this first. It takes under five minutes.**
 
 **Status:** Alpha
-**Stage:** Milestone 1 (Governance Foundation & MVP) complete.
+**Stage:** Milestone 2 (Runtime & Provider Flexibility) complete.
 **Last commit:** (in progress)
-**Current phase:** Milestone 2 — Runtime & Provider Flexibility
-**Next unit of work:** Multi-provider adapters (OpenAI, Anthropic, Gemini, Mistral, Ollama) & provider-drift checks
+**Current phase:** Milestone 3 — Domain Expert Integration
+**Next unit of work:** WHAXON MCP server / ACP adapter integration, scope enforcement, live expert testing
 
 ---
 
