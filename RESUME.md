@@ -2,11 +2,11 @@
 
 **Read this first. It takes under five minutes.**
 
-**Status:** Pre-alpha
-**Stage:** Skeleton and plan committed. No implementation.
-**Last commit:** (populated at commit time)
-**Current phase:** Milestone 1 — Governance Foundation (not started)
-**Next unit of work:** IPP SDK — token schema, signing, validation, Narrowing Invariant
+**Status:** Alpha
+**Stage:** Milestone 1 (Governance Foundation & MVP) complete.
+**Last commit:** (in progress)
+**Current phase:** Milestone 2 — Runtime & Provider Flexibility
+**Next unit of work:** Multi-provider adapters (OpenAI, Anthropic, Gemini, Mistral, Ollama) & provider-drift checks
 
 ---
 

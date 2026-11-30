@@ -8,7 +8,7 @@ version = "0.0.1"
 description = "The advisor framework. Local-first, modular, governed personal AI."
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.13"
+requires-python = ">=3.12"
 authors = [
     { name = "andreipath26" },
 ]
@@ -31,7 +31,10 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = []
+dependencies = [
+    "cryptography>=42.0",
+    "pydantic>=2.0",
+]
 
 [project.optional-dependencies]
 dev = [
