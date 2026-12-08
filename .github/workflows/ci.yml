@@ -1,0 +1,60 @@
+name: Aletheia verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install '.[dev]'
+      - run: python -m pytest -q
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install .
+      - name: Install external WHAXON in its own environment
+        run: |
+          python -m venv "$RUNNER_TEMP/whaxon"
+          "$RUNNER_TEMP/whaxon/bin/pip" install 'https://api.github.com/repos/andreipath26/WHAXON-AI-Forensics/tarball/13a10f42f589a3ab527e03de30504321dd6fbec7'
+          echo "$RUNNER_TEMP/whaxon/bin" >> "$GITHUB_PATH"
+      - name: Download pinned KILN and smoke model
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/andreipath26/KILN/releases/download/preview-e1f2c81ad15a/kiln-linux-x86_64-e1f2c81ad15a.bin -o kiln
+          curl -fsSL --retry 3 https://huggingface.co/QuantFactory/SmolLM2-135M-Instruct-GGUF/resolve/476854d00ede130660aba430d15f9347ad2e7d0e/SmolLM2-135M-Instruct.Q4_K_M.gguf -o SmolLM2-135M-Instruct.Q4_K_M.gguf
+          echo '3739f5c6351969d76dcba27d825c1c87600175304874887510567dcab97e291d  kiln' | sha256sum -c
+          echo '8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684  SmolLM2-135M-Instruct.Q4_K_M.gguf' | sha256sum -c
+          chmod +x kiln
+      - name: Exercise installed commands and check their evidence
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -eu
+          umask 077
+          mkdir notes evidence
+          echo 'The project codename is Juniper.' > notes/project.txt
+          export KILN_MODEL_PATH="$PWD/SmolLM2-135M-Instruct.Q4_K_M.gguf"
+          ./kiln serve --host 127.0.0.1 --port 11435 > kiln.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:11435/api/tags > evidence/models.json
+          aletheia keygen -o operator.key
+          aletheia whaxon-doctor --key operator.key --audit evidence/audit.jsonl > evidence/doctor.json
+          aletheia advise notes 'What is the project codename? Answer in one sentence.' --model SmolLM2-135M-Instruct.Q4_K_M --key operator.key --audit evidence/audit.jsonl > evidence/answer.json
+          aletheia log verify evidence/audit.jsonl
+          python3 "$GITHUB_WORKSPACE/tests/live/check_evidence.py" evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-evidence
+          path: ${{ runner.temp }}/evidence/
