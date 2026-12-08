@@ -389,7 +389,21 @@ Every milestone must pass three gates before the next begins:
 
 ## Status
 
-**Pre-alpha.** Architecture and roadmap complete. Implementation begins after KILN and WHAXON are shipped.
+**Alpha.** M1–M3 implementation is on main. The bundled WHAXON scan and audit handlers are reference fixtures. The live integration reads the installed WHAXON core diagnostic report. M4 routing and release gates are pending.
+
+### Run the two local flows
+
+Install Aletheia with `python -m pip install .`. Start KILN with a local model loaded on port 11435. Use its model name from `/api/tags`. Install WHAXON separately and ensure its `whaxon doctor --json --core-only` command works. CI pins the tested WHAXON source revision.
+
+```sh
+umask 077
+aletheia keygen -o operator.key
+aletheia advise ./notes "What is the project codename?" --model "$KILN_MODEL" --key operator.key --audit audit.jsonl
+aletheia whaxon-doctor --key operator.key --audit audit.jsonl
+aletheia log verify audit.jsonl
+```
+
+Use a dedicated notes directory and keep the private key and audit files outside it. Each command issues a short-lived signed grant from the supplied operator key. The advisor returns the answer and retrieved file/line citations. The diagnostic command returns the WHAXON report, its SHA-256 digest, and the matching audit entry hash. A blocked WHAXON environment remains visible in the report.
 
 ---
 
@@ -445,3 +459,4 @@ All items are research/evaluation targets, not implemented capabilities. Audit c
 - [ ] **P1 — https://github.com/thtbee/nectarlink:** M7: evaluate authenticated encrypted device-to-device access, pairing/revocation and capability negotiation for mobile/desktop interoperability; enforce IPP on every operation and explicit consent for data sharing. Prefer protocol interoperability over copying application code.
 
 Research candidates only, not implemented features or mandatory dependencies. Audit upstream source, revision, component licenses and dependencies before adoption; independently reproduce claimed performance and compare existing/native alternatives. Record adoption/rejection decisions, resource costs, negative tests and source-bound evidence under existing 100x Engineer gates. Treat external inputs as untrusted; preserve explicit authorization, privacy, provenance and existing acceptance gates. For NectarLink verify GPL/MPL/protocol-specific licensing and interoperability boundaries. Do not weaken project scope or existing deployment gates.
+

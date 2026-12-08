@@ -19,12 +19,17 @@ class KILNConnectionError(ConnectionError):
     """Raised when communication with KILN runtime fails."""
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class KILNClient(BaseProvider):
     """Client for local KILN inference runtime."""
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:11434",
+        base_url: str = "http://127.0.0.1:11435",
         timeout: float = 30.0,
         max_retries: int = 3,
         backoff_factor: float = 0.5,
@@ -35,6 +40,7 @@ class KILNClient(BaseProvider):
             is_local=True,
             supported_models=["kiln-local-default", "kiln-7b", "kiln-14b"],
         )
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
         self.timeout = timeout
         self.max_retries = max_retries
         self.backoff_factor = backoff_factor
@@ -43,7 +49,7 @@ class KILNClient(BaseProvider):
         """Checks if KILN local daemon is running and reachable."""
         try:
             req = urllib.request.Request(f"{self.base_url}/api/version", method="GET")
-            with urllib.request.urlopen(req, timeout=2.0) as resp:
+            with self.opener.open(req, timeout=2.0) as resp:
                 return resp.status == 200
         except Exception:
             return False
@@ -61,7 +67,7 @@ class KILNClient(BaseProvider):
         for attempt in range(self.max_retries):
             try:
                 req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                with self.opener.open(req, timeout=self.timeout) as resp:
                     resp_bytes = resp.read()
                     return json.loads(resp_bytes.decode("utf-8"))
             except (urllib.error.URLError, TimeoutError, ConnectionResetError) as e:
@@ -78,22 +84,27 @@ class KILNClient(BaseProvider):
         self,
         messages: list[CompletionMessage],
         model: str = "kiln-local-default",
-        temperature: float = 0.7,
+        temperature: float = 0.0,
         max_tokens: int | None = None,
     ) -> CompletionResponse:
         """Sends chat completion request to KILN runtime."""
         payload = {
             "model": model,
             "messages": [msg.model_dump() for msg in messages],
-            "options": {"temperature": temperature},
+            "options": {},
             "stream": False,
         }
+        if temperature:
+            payload["options"]["temperature"] = temperature
         if max_tokens is not None:
             payload["options"]["num_predict"] = max_tokens
 
         resp_data = self._execute_http_request("/api/chat", payload)
         message_obj = resp_data.get("message", {})
         content = message_obj.get("content", "")
+
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("KILN returned an empty chat response")
 
         return CompletionResponse(
             model=resp_data.get("model", model),

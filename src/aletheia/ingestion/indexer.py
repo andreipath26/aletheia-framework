@@ -45,7 +45,7 @@ class LocalIndexer:
             return 0
 
         for path in self.root_dir.rglob("*"):
-            if path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS:
+            if not path.is_symlink() and path.is_file() and path.suffix.lower() in SUPPORTED_EXTENSIONS:
                 try:
                     rel_path = str(path.relative_to(self.root_dir))
                     with open(path, "r", encoding="utf-8", errors="replace") as f:
