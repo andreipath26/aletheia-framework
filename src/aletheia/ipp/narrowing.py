@@ -10,7 +10,7 @@ import fnmatch
 import time
 from typing import Any
 
-from aletheia.ipp.crypto import KeyPair
+from aletheia.ipp.crypto import KeyPair, verify_signature
 from aletheia.ipp.token import Constraints, IntentToken, LineageEntry
 
 SENSITIVITY_RANK: dict[str, int] = {
@@ -76,6 +76,10 @@ def verify_narrowing_invariant(
             False,
             f"Child spend_limit_cents ({child_constraints.spend_limit_cents}) exceeds parent limit ({parent.constraints.spend_limit_cents}).",
         )
+    if child_constraints.allow_cloud and not parent.constraints.allow_cloud:
+        return False, "Child cannot grant cloud consent that the parent token does not grant."
+    if child_constraints.custom_rules != parent.constraints.custom_rules:
+        return False, "Custom constraints must remain identical until their narrowing semantics are defined."
 
     # 7. Allowed targets narrowing: all child target patterns must be covered by parent targets
     if parent.constraints.allowed_targets:
@@ -83,8 +87,10 @@ def verify_narrowing_invariant(
             # If parent restricts targets, child cannot have empty (unrestricted) targets
             return False, "Parent restricts allowed_targets; child cannot have unrestricted targets."
         for child_target in child_constraints.allowed_targets:
+            child_has_wildcards = any(char in child_target for char in "*?[")
             matched = any(
-                fnmatch.fnmatch(child_target, parent_target)
+                child_target == parent_target
+                or (not child_has_wildcards and fnmatch.fnmatch(child_target, parent_target))
                 for parent_target in parent.constraints.allowed_targets
             )
             if not matched:
@@ -94,6 +100,45 @@ def verify_narrowing_invariant(
                 )
 
     return True, None
+
+
+def _has_authentic_lineage(token: IntentToken) -> bool:
+    if token.parent_token_id is None:
+        return not token.lineage and token.verify_signature(token.principal_id)
+    if not token.lineage:
+        return False
+    previous: IntentToken | None = None
+    for entry in token.lineage:
+        payload = entry.signed_payload
+        if not payload or payload.get("token_id") != entry.token_id:
+            return False
+        if payload.get("principal_id") != token.principal_id:
+            return False
+        if payload.get("delegate_id") != entry.delegate_id:
+            return False
+        issuer = token.principal_id if previous is None else previous.delegate_id
+        if entry.issuer_id != issuer or not verify_signature(issuer, payload, entry.signature):
+            return False
+        try:
+            ancestor = IntentToken(**{**payload, "signature": entry.signature})
+        except Exception:
+            return False
+        if ancestor.parent_token_id != (previous.token_id if previous else None):
+            return False
+        if previous is not None:
+            narrowed, _ = verify_narrowing_invariant(
+                previous, ancestor.scopes, ancestor.expires_at,
+                ancestor.delegation_depth, ancestor.constraints,
+            )
+            if not narrowed:
+                return False
+        previous = ancestor
+    if previous is None or token.parent_token_id != previous.token_id:
+        return False
+    narrowed, _ = verify_narrowing_invariant(
+        previous, token.scopes, token.expires_at, token.delegation_depth, token.constraints
+    )
+    return narrowed and token.verify_signature(previous.delegate_id)
 
 
 def delegate_token(
@@ -115,8 +160,8 @@ def delegate_token(
         )
 
     # Verify parent signature before allowing delegation
-    if not parent.verify_signature():
-        raise NarrowingViolationError("Parent token signature verification failed.")
+    if not _has_authentic_lineage(parent):
+        raise NarrowingViolationError("Parent token signature or delegation lineage verification failed.")
 
     now = time.time()
     if parent.is_expired(now):
@@ -153,6 +198,7 @@ def delegate_token(
             issuer_id=parent.principal_id if parent.parent_token_id is None else lineage[-1].delegate_id if lineage else parent.principal_id,
             delegate_id=parent.delegate_id,
             signature=parent.signature,
+            signed_payload=parent.signable_dict(),
         )
     )
 

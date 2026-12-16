@@ -34,6 +34,9 @@ classifiers = [
 dependencies = [
     "cryptography>=42.0",
     "pydantic>=2.0",
+    "PyYAML>=6.0",
+    "portalocker>=2.10",
+    "rfc8785>=0.1.4",
 ]
 
 [project.optional-dependencies]

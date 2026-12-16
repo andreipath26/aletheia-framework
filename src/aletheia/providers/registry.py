@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from aletheia.ipp.registry import RevocationRegistry
 from aletheia.ipp.token import IntentToken
 from aletheia.providers.base import BaseProvider
 
@@ -15,9 +16,10 @@ class ProviderGovernanceError(PermissionError):
 class ProviderRegistry:
     """Manages active providers and enforces IPP governance constraints."""
 
-    def __init__(self) -> None:
+    def __init__(self, revocation_registry: RevocationRegistry | None = None) -> None:
         self._providers: dict[str, BaseProvider] = {}
         self._active_provider_id: str | None = None
+        self.revocation_registry = revocation_registry or RevocationRegistry()
 
     def register(self, provider: BaseProvider, set_active: bool = False) -> None:
         """Registers a provider into the catalog."""
@@ -74,19 +76,28 @@ class ProviderRegistry:
 
         provider = self.get(pid)
 
-        if token is not None:
-            # 1. Sensitivity enforcement
-            if token.constraints.max_sensitivity == "S3" and not provider.is_local:
+        if token is None:
+            if not provider.is_local:
+                raise ProviderGovernanceError("Cloud inference requires an explicit validated IPP token.")
+            return provider
+
+        valid, reason = self.revocation_registry.validate_token(token)
+        if not valid:
+            raise ProviderGovernanceError(f"IPP token validation failed: {reason}")
+
+        if not provider.is_local:
+            if token.constraints.max_sensitivity == "S3":
                 raise ProviderGovernanceError(
                     f"IPP Governance violation: Token sensitivity is 'S3' (sovereign). "
                     f"Cloud provider '{provider.provider_id}' is prohibited; only local execution is permitted."
                 )
-
-            # 2. Spend limit enforcement
-            if not provider.is_local and token.constraints.spend_limit_cents <= 0:
+            if token.constraints.spend_limit_cents <= 0:
                 raise ProviderGovernanceError(
-                    f"IPP Governance violation: Token spend limit is 0 cents. "
-                    f"Commercial cloud provider '{provider.provider_id}' is prohibited."
+                    "IPP Governance violation: Token spend limit is 0 cents. Cloud inference is prohibited."
                 )
+            if not token.constraints.allow_cloud:
+                raise ProviderGovernanceError("Cloud inference requires explicit per-query IPP consent.")
+            if token.constraints.max_sensitivity != "S1":
+                raise ProviderGovernanceError("Cloud inference is limited to S1 data until redaction is implemented.")
 
         return provider

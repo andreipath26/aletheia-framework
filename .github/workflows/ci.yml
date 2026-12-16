@@ -27,7 +27,7 @@ jobs:
       - name: Install external WHAXON in its own environment
         run: |
           python -m venv "$RUNNER_TEMP/whaxon"
-          "$RUNNER_TEMP/whaxon/bin/pip" install 'https://api.github.com/repos/andreipath26/WHAXON-AI-Forensics/tarball/13a10f42f589a3ab527e03de30504321dd6fbec7'
+          "$RUNNER_TEMP/whaxon/bin/pip" install 'https://api.github.com/repos/andreipath26/WHAXON/tarball/de36767606de22fe93392c31c92555e7ef0195d9'
           echo "$RUNNER_TEMP/whaxon/bin" >> "$GITHUB_PATH"
       - name: Download pinned KILN and smoke model
         working-directory: ${{ runner.temp }}

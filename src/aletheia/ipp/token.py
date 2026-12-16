@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -17,7 +17,7 @@ from aletheia.ipp.crypto import KeyPair, verify_signature
 class Constraints(BaseModel):
     """Execution constraints bound to an IntentToken."""
 
-    max_sensitivity: str = Field(
+    max_sensitivity: Literal["S1", "S2", "S3"] = Field(
         default="S2",
         description="Maximum allowed data sensitivity (S1: public, S2: internal/redacted, S3: sovereign local-only)",
     )
@@ -28,6 +28,11 @@ class Constraints(BaseModel):
     spend_limit_cents: int = Field(
         default=0,
         description="Max spend allowance in cents for cloud API usage (0 = strictly no external paid APIs)",
+        ge=0,
+    )
+    allow_cloud: bool = Field(
+        default=False,
+        description="Explicit per-token consent for external inference; sensitivity and spend limits still apply.",
     )
     custom_rules: dict[str, Any] = Field(
         default_factory=dict,
@@ -42,6 +47,10 @@ class LineageEntry(BaseModel):
     issuer_id: str
     delegate_id: str
     signature: str
+    signed_payload: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Exact canonical token payload signed by this ancestor.",
+    )
 
 
 class IntentToken(BaseModel):
@@ -59,6 +68,7 @@ class IntentToken(BaseModel):
     delegation_depth: int = Field(
         default=0,
         description="Number of remaining delegations allowed (0 means no further delegation allowed)",
+        ge=0,
     )
     scopes: list[str] = Field(
         default_factory=list,
