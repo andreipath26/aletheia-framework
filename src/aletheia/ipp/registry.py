@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from aletheia.ipp.crypto import verify_signature
+from aletheia.ipp.narrowing import verify_narrowing_invariant
 from aletheia.ipp.token import IntentToken
 
 
@@ -84,6 +85,7 @@ class RevocationRegistry:
         token: IntentToken,
         expected_principal_id: str | None = None,
         required_scope: str | None = None,
+        expected_delegate_id: str | None = None,
         current_time: float | None = None,
     ) -> tuple[bool, str | None]:
         """Performs comprehensive validation on an IntentToken:
@@ -118,8 +120,66 @@ class RevocationRegistry:
                 f"Token does not grant required scope '{required_scope}'. Granted: {token.scopes}.",
             )
 
-        # 5. Cryptographic signature of the token itself
-        if not token.verify_signature():
+        if expected_delegate_id and token.delegate_id != expected_delegate_id:
+            return False, "Token delegate does not match the intended recipient."
+
+        # Verify the full issuer chain. A delegated signature is only meaningful
+        # when each ancestor payload and signer is authenticated and linked.
+        if token.parent_token_id is None:
+            if token.lineage:
+                return False, "Root token must not contain delegated lineage."
+            if not token.verify_signature(expected_signer_pubkey=token.principal_id):
+                return False, f"Token {token.token_id} failed cryptographic signature verification."
+            return True, None
+
+        if not token.lineage:
+            return False, "Delegated token is missing its verifiable lineage."
+
+        previous: IntentToken | None = None
+        for entry in token.lineage:
+            payload = entry.signed_payload
+            if not payload or payload.get("token_id") != entry.token_id:
+                return False, "Lineage entry is missing its signed token payload."
+            if payload.get("principal_id") != token.principal_id:
+                return False, "Lineage principal does not match the token principal."
+            if payload.get("delegate_id") != entry.delegate_id:
+                return False, "Lineage delegate does not match the signed payload."
+            expected_issuer = token.principal_id if previous is None else previous.delegate_id
+            if entry.issuer_id != expected_issuer:
+                return False, "Lineage issuer does not match the preceding authorized delegate."
+            if not verify_signature(entry.issuer_id, payload, entry.signature):
+                return False, f"Ancestor token {entry.token_id} failed signature verification."
+            try:
+                ancestor = IntentToken(**{**payload, "signature": entry.signature})
+            except Exception as exc:
+                return False, f"Invalid lineage token payload: {exc}"
+            if ancestor.parent_token_id != (previous.token_id if previous else None):
+                return False, "Lineage parent links are incomplete or inconsistent."
+            if previous is not None:
+                narrowed, reason = verify_narrowing_invariant(
+                    parent=previous,
+                    child_scopes=ancestor.scopes,
+                    child_expires_at=ancestor.expires_at,
+                    child_delegation_depth=ancestor.delegation_depth,
+                    child_constraints=ancestor.constraints,
+                )
+                if not narrowed:
+                    return False, f"Ancestor delegation violated narrowing: {reason}"
+            previous = ancestor
+
+        assert previous is not None
+        if token.parent_token_id != previous.token_id:
+            return False, "Token parent does not match the final lineage entry."
+        narrowed, reason = verify_narrowing_invariant(
+            parent=previous,
+            child_scopes=token.scopes,
+            child_expires_at=token.expires_at,
+            child_delegation_depth=token.delegation_depth,
+            child_constraints=token.constraints,
+        )
+        if not narrowed:
+            return False, f"Token delegation violated narrowing: {reason}"
+        if not token.verify_signature(expected_signer_pubkey=previous.delegate_id):
             return False, f"Token {token.token_id} failed cryptographic signature verification."
 
         return True, None

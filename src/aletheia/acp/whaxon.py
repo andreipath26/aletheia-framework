@@ -126,6 +126,8 @@ class WhaxonMCPServer:
                 result = {
                     "target": target,
                     "status": "SECURE",
+                    "execution_mode": "SIMULATED_FIXTURE",
+                    "scan_performed": False,
                     "open_ports": [80, 443],
                     "vulnerabilities": [],
                     "compliance_grade": "A",
@@ -138,6 +140,8 @@ class WhaxonMCPServer:
                 result = {
                     "target": target,
                     "issues_found": 0,
+                    "execution_mode": "SIMULATED_FIXTURE",
+                    "audit_performed": False,
                     "hardcoded_secrets": False,
                     "status": "PASS",
                     "engine": "WHAXON Static Code Auditor v1",
@@ -153,6 +157,8 @@ class WhaxonMCPServer:
                 result = {
                     "action": action,
                     "permitted": not violates,
+                    "execution_mode": "SIMULATED_FIXTURE",
+                    "guardrail_engine": "demonstration substring rules only",
                     "rule_triggered": "UNAUTHORIZED_DESTRUCTIVE_COMMAND" if violates else None,
                 }
                 return ACPResponse(id=request.id, result=result)

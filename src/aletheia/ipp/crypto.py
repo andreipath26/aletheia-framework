@@ -6,22 +6,17 @@ Implements Ed25519 signing and verification with canonical JSON serialization.
 from __future__ import annotations
 
 import base64
-import json
 from typing import Any
 
+import rfc8785
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
 
 def canonical_json_bytes(data: dict[str, Any]) -> bytes:
-    """Serializes a dictionary to canonical deterministic JSON bytes (RFC 8785 subset)."""
-    return json.dumps(
-        data,
-        sort_keys=True,
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).encode("utf-8")
+    """Serializes a value using the complete RFC 8785 JSON Canonicalization Scheme."""
+    return rfc8785.dumps(data)
 
 
 class KeyPair:

@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from aletheia.providers.base import BaseProvider, CompletionMessage, CompletionResponse
+from aletheia.ipp.token import IntentToken
 
 logger = logging.getLogger(__name__)
 
@@ -71,3 +72,37 @@ class FallbackProvider(BaseProvider):
         raise ConnectionError(
             f"All {len(self.providers)} providers in the fallback chain failed: {failures}"
         )
+
+    def generate_authorized(
+        self,
+        messages: list[CompletionMessage],
+        model: str,
+        token: IntentToken,
+        temperature: float = 0.7,
+        max_tokens: int | None = None,
+    ) -> CompletionResponse:
+        """Fail over only among providers permitted by this query's signed grant."""
+        eligible = [
+            provider for provider in self.providers
+            if provider.is_local or (
+                token.constraints.max_sensitivity == "S1"
+                and token.constraints.allow_cloud
+                and token.constraints.spend_limit_cents > 0
+            )
+        ]
+        if not eligible:
+            raise PermissionError("IPP constraints prohibit every provider in the fallback chain.")
+        failures: list[dict[str, Any]] = []
+        for provider in eligible:
+            try:
+                target_model = model
+                if model not in provider.supported_models and provider.supported_models:
+                    target_model = provider.supported_models[0]
+                response = provider.generate(messages, target_model, temperature, max_tokens)
+                if failures:
+                    response.raw_response["fallback_history"] = failures
+                return response
+            except Exception as exc:
+                failures.append({"provider_id": provider.provider_id, "error": str(exc)})
+                logger.warning("Authorized provider '%s' failed: %s", provider.provider_id, exc)
+        raise ConnectionError(f"All IPP-eligible providers failed: {failures}")

@@ -250,7 +250,7 @@ Every milestone must pass three gates before the next begins:
 | **Full RBAC** | Owner, Admin, Analyst, Reviewer, Client-Viewer. | Access control documentation for ISO 27001. |
 | **Edge relay deployment** | Lightweight VPS relays (DigitalOcean, Linode). Persistent WebSocket connections. | Data transfer documentation. |
 | **Per-department policies** | Legal uses local-only. Marketing uses cloud-allowed. | GDPR and AI Act compliance. |
-| **Audit trail (immutable)** | Full IPP provenance chain. | AI Act Article 12 compliance. |
+| **Audit trail (tamper-evident local hash chain)** | Full IPP provenance chain with local verification. | Compliance evidence requires independent controls and review. |
 | **Trust Center (full)** | Certifications status, data handling, AI practices, security controls. | Enterprise deal accelerator. |
 | **ISO 27001 prep** | Documentation, gap analysis. | Investor-funded certification. |
 | **ISO 42001 prep** | Documentation, gap analysis. | Investor-funded certification. |
@@ -308,7 +308,7 @@ Every milestone must pass three gates before the next begins:
 | **M8: Module Ecosystem** | 6-8 weeks | 45 weeks |
 | **M9: Embodiment** | 12-16 weeks | 61 weeks |
 
-**Core framework (M1-M4) is complete and public in 13-18 weeks.**
+**M1-M4 is the core framework target; the current repository status is listed below.**
 
 **Full platform (M1-M8) is complete in ~11 months.**
 
@@ -389,7 +389,11 @@ Every milestone must pass three gates before the next begins:
 
 ## Status
 
-**Alpha.** M1–M3 implementation is on main. The bundled WHAXON scan and audit handlers are reference fixtures. The live integration reads the installed WHAXON core diagnostic report. M4 routing and release gates are pending.
+**Pre-alpha.** The current main branch contains the IPP SDK, basic local Markdown indexing, provider adapters, CLI, local hash-chain audit log, ACP scaffolding and WHAXON diagnostics integration. M4 routing and release gates remain pending. The bundled WHAXON scan, code-audit and guardrail handlers are simulated fixtures: scan/audit responses are marked `SIMULATED_FIXTURE` and explicitly report that no scan or audit was performed. The live WHAXON path reads the installed WHAXON core diagnostic report only.
+
+Obsidian vault support reads Markdown frontmatter, tags and aliases, records wikilink/embed references, omits hidden comments from indexed text, and indexes HTML and JSON Canvas files. `aletheia canvas` exports a source-linked `.canvas` graph. `aletheia view` supports a safe subset of Obsidian Bases filters and sorts; it rejects formula execution.
+
+See [Obsidian interoperability](docs/OBSIDIAN_INTEROP.md) for supported formats, saved-view limits, template rendering, and licensing boundaries.
 
 ### Run the two local flows
 
@@ -401,9 +405,13 @@ aletheia keygen -o operator.key
 aletheia advise ./notes "What is the project codename?" --model "$KILN_MODEL" --key operator.key --audit audit.jsonl
 aletheia whaxon-doctor --key operator.key --audit audit.jsonl
 aletheia log verify audit.jsonl
+aletheia token revoke <token-id> --reason "operator revoked" --key operator.key --audit audit.jsonl
+aletheia canvas ./notes --output knowledge.canvas --key operator.key --audit audit.jsonl
+aletheia view ./notes/Research.base ./notes --key operator.key --audit audit.jsonl
+aletheia render ./templates/meeting.md ./meeting.json --output ./notes/meeting.md --key operator.key --audit audit.jsonl
 ```
 
-Use a dedicated notes directory and keep the private key and audit files outside it. Each command issues a short-lived signed grant from the supplied operator key. The advisor returns the answer and retrieved file/line citations. The diagnostic command returns the WHAXON report, its SHA-256 digest, and the matching audit entry hash. A blocked WHAXON environment remains visible in the report.
+Use a dedicated notes directory and keep the private key and audit files outside it. Each governed command issues a short-lived signed grant from the supplied operator key. Revocations are stored in a SQLite registry beside the audit file and survive separate CLI invocations. The advisor returns the answer and retrieved file/line citations. Audit entries store query and excerpt digests instead of their raw text. The diagnostic command returns the WHAXON report, its SHA-256 digest, and the matching audit entry hash. A blocked WHAXON environment remains visible in the report.
 
 ---
 
